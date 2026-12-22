@@ -1,13 +1,15 @@
 import type { Spec } from './native';
-import { cameraArgs, captureArgs, withRetries } from './capture';
+import { cameraArgs, captureArgs, previewArgs, withRetries } from './capture';
 import { MetaGlassesError, toMetaGlassesError } from './errors';
 import { UNSUPPORTED_STATUS, isMetaAiCallback, parseStatus } from './status';
 import type {
   AudioRoute,
   CameraOptions,
   CaptureOptions,
+  GlassesFrame,
   GlassesPhoto,
   GlassesStatus,
+  PreviewOptions,
 } from './types';
 
 /** The slice of React Native's Linking the library uses (injectable for tests). */
@@ -44,6 +46,16 @@ export interface MetaGlasses {
    * open until stopCamera/disconnect: opening costs 1–3 s), and retries a dropped capture.
    */
   capturePhoto(options?: CaptureOptions): Promise<GlassesPhoto>;
+  /**
+   * Live preview: opens session and camera if needed and sends small JPEG frames to
+   * addFrameListener `fps` times per second until stopPreview, stopCamera or disconnect. It keeps
+   * going when the camera reopens (e.g. after a capturePhoto that had to reconnect).
+   */
+  startPreview(options?: PreviewOptions): Promise<void>;
+  /** Stops the frames; the camera stays open (stopCamera closes it). */
+  stopPreview(): Promise<void>;
+  /** Called with every preview frame. Returns the unsubscribe function. */
+  addFrameListener(listener: (frame: GlassesFrame) => void): () => void;
   /** Closes the camera (saves battery and heat on the glasses). The session stays. */
   stopCamera(): Promise<void>;
   /** Closes camera and session. */
@@ -203,6 +215,33 @@ export function createMetaGlasses(
       );
       const { base64, ...photo } = value;
       return { ...photo, ...(a.includeBase64 ? { base64 } : {}), attempts };
+    },
+
+    startPreview(options) {
+      const a = previewArgs(options);
+      // Native may need a session (timeoutMs) and then the stream (timeoutMs).
+      return call(
+        'startPreview',
+        2 * a.timeoutMs + JS_DEADLINES.overhead,
+        (m) =>
+          m.startPreview(
+            a.fps,
+            a.maxSide,
+            a.jpegQuality,
+            a.includeBase64,
+            a.timeoutMs
+          )
+      );
+    },
+    stopPreview: () =>
+      call('stopPreview', JS_DEADLINES.quick, (m) => m.stopPreview()),
+
+    addFrameListener(listener) {
+      if (!supported || native === null) return () => undefined;
+      const sub = native.onFrame(({ base64, ...frame }) =>
+        listener(base64 ? { ...frame, base64 } : frame)
+      );
+      return () => sub.remove();
     },
 
     stopCamera: () =>

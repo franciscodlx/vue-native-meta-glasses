@@ -10,12 +10,19 @@ final class MetaGlassesModule: NativeModule {
   /// Name the SceneDelegate posts Meta AI's callback URL under (`userInfo["url"]`).
   static let openUrlNotification = Notification.Name("VueNativeMetaGlassesOpenURL")
 
-  private lazy var controller = GlassesController { status in
-    guard let json = Self.json(status) else { return }
-    DispatchQueue.main.async {
-      NativeBridge.shared.dispatchGlobalEvent("metaGlassesStatus", payload: ["status": json])
-    }
-  }
+  private lazy var controller = GlassesController(
+    emit: { status in
+      guard let json = Self.json(status) else { return }
+      DispatchQueue.main.async {
+        NativeBridge.shared.dispatchGlobalEvent("metaGlassesStatus", payload: ["status": json])
+      }
+    },
+    onFrame: { frame in
+      guard let json = Self.json(frame) else { return }
+      DispatchQueue.main.async {
+        NativeBridge.shared.dispatchGlobalEvent("metaGlassesFrame", payload: ["frame": json])
+      }
+    })
   private var urlObserver: NSObjectProtocol?
 
   init() {
@@ -84,6 +91,16 @@ final class MetaGlassesModule: NativeModule {
         jpegQuality: CGFloat((options["jpegQuality"] as? NSNumber)?.doubleValue ?? 0.7),
         includeBase64: options["includeBase64"] as? Bool ?? false,
         timeout: timeout)
+    case "startPreview":
+      try await controller.startPreview(
+        PreviewConfig(
+          fps: (options["fps"] as? NSNumber)?.doubleValue ?? 5,
+          maxSide: CGFloat((options["maxSide"] as? NSNumber)?.doubleValue ?? 480),
+          jpegQuality: CGFloat((options["jpegQuality"] as? NSNumber)?.doubleValue ?? 0.5),
+          includeBase64: options["includeBase64"] as? Bool ?? false),
+        timeout: timeout)
+      return nil
+    case "stopPreview": controller.stopPreview(); return nil
     case "stopCamera": controller.stopCamera(); return nil
     case "disconnect": await controller.disconnect(); return nil
     case "getAudioRoute": return audioRoute()

@@ -18,6 +18,7 @@ const ANDROID = [
   'ActivityHost.kt',
   'MockSupport.kt',
   'MockKit.kt',
+  'FrameSampler.kt',
 ];
 // The codegen writes these itself at the top of the generated Kotlin file.
 const PROVIDED = new Set([

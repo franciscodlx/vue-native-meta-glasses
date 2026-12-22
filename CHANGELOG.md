@@ -1,5 +1,11 @@
 # Changelog
 
+## Sin publicar
+
+### Agregado
+
+- Vista en vivo: JPEG pequeños del stream de la cámara de los lentes (iOS y Android), probada con lentes reales en iPhone.
+
 ## 0.1.0 (sin publicar)
 
 ### Agregado

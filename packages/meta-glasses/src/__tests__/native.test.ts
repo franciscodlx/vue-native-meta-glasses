@@ -5,6 +5,7 @@ import { photo, status } from '../__fixtures__/native';
 
 function fakeBridge(reply: (method: string, args: object) => [string | null, string | null, string | null]) {
   let listener: ((json: string) => void) | null = null;
+  let frameListener: ((json: string) => void) | null = null;
   const bridge = {
     call: vi.fn((method: string, args: string, callback: BridgeCallback) => {
       const [result, code, message] = reply(method, JSON.parse(args));
@@ -13,9 +14,16 @@ function fakeBridge(reply: (method: string, args: object) => [string | null, str
     setStatusListener: vi.fn((l: ((json: string) => void) | null) => {
       listener = l;
     }),
+    setFrameListener: vi.fn((l: ((json: string) => void) | null) => {
+      frameListener = l;
+    }),
     handleUrl: vi.fn(async () => true),
   } satisfies Bridge;
-  return { bridge, emit: (json: string) => listener?.(json) };
+  return {
+    bridge,
+    emit: (json: string) => listener?.(json),
+    emitFrame: (json: string) => frameListener?.(json),
+  };
 }
 
 describe('fromBridge', () => {
@@ -95,5 +103,23 @@ describe('fromBridge', () => {
     const { bridge } = fakeBridge(() => ['null', null, null]);
     await expect(fromBridge(bridge).handleUrl('app://?metaWearablesAction=x')).resolves.toBe(true);
     expect(bridge.handleUrl).toHaveBeenCalledWith('app://?metaWearablesAction=x');
+  });
+
+  it('starts the preview and delivers frames until the last listener leaves', async () => {
+    const { bridge, emitFrame } = fakeBridge(() => ['null', null, null]);
+    const spec = fromBridge(bridge);
+    await spec.startPreview(8, 480, 0.5, false, 1000);
+    expect(bridge.call).toHaveBeenCalledWith(
+      'startPreview',
+      JSON.stringify({ fps: 8, maxSide: 480, jpegQuality: 0.5, includeBase64: false, timeoutMs: 1000 }),
+      expect.any(Function)
+    );
+    const seen: number[] = [];
+    const sub = spec.onFrame((f) => seen.push(f.seq));
+    emitFrame(JSON.stringify({ uri: 'file:///f.jpg', base64: '', width: 1, height: 1, bytes: 1, seq: 7, timestamp: 1 }));
+    emitFrame('not json');
+    expect(seen).toEqual([7]);
+    sub.remove();
+    expect(bridge.setFrameListener).toHaveBeenLastCalledWith(null);
   });
 });

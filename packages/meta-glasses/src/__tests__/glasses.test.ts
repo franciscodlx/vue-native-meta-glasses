@@ -209,3 +209,52 @@ describe('deadlines', () => {
     await expect(withDeadline(Promise.resolve(7), 1000, 'x')).resolves.toBe(7);
   });
 });
+
+describe('live preview', () => {
+  const frame = {
+    uri: 'file:///tmp/meta-glasses-preview-3.jpg',
+    base64: '',
+    width: 480,
+    height: 360,
+    bytes: 18000,
+    seq: 3,
+    timestamp: 1765800000000,
+  };
+
+  it('starts with validated defaults and stops', async () => {
+    const { native } = fakeNative();
+    const glasses = createMetaGlasses(native, fakeLinking().linking);
+    await glasses.startPreview();
+    expect(native.startPreview).toHaveBeenCalledWith(5, 480, 0.5, false, 20000);
+    await glasses.startPreview({ fps: 10, maxSide: 320, includeBase64: true });
+    expect(native.startPreview).toHaveBeenLastCalledWith(
+      10,
+      320,
+      0.5,
+      true,
+      20000
+    );
+    await glasses.stopPreview();
+    expect(native.stopPreview).toHaveBeenCalled();
+  });
+
+  it('rejects out-of-range options before calling native', async () => {
+    const { native } = fakeNative();
+    const glasses = createMetaGlasses(native, fakeLinking().linking);
+    expect(() => glasses.startPreview({ fps: 30 })).toThrow(/fps/);
+    expect(native.startPreview).not.toHaveBeenCalled();
+  });
+
+  it('delivers frames, without base64 unless sent, and unsubscribes', () => {
+    const { native, emitFrame, frameListeners } = fakeNative();
+    const glasses = createMetaGlasses(native, fakeLinking().linking);
+    const seen: unknown[] = [];
+    const stop = glasses.addFrameListener((f) => seen.push(f));
+    emitFrame(frame);
+    emitFrame({ ...frame, seq: 4, base64: 'AAAA' });
+    expect(seen[0]).not.toHaveProperty('base64');
+    expect(seen[1]).toMatchObject({ seq: 4, base64: 'AAAA' });
+    stop();
+    expect(frameListeners.size).toBe(0);
+  });
+});

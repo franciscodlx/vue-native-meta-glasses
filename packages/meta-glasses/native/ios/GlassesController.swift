@@ -28,6 +28,98 @@ struct GlassesError: Error {
   }
 }
 
+/// Live preview: what JavaScript asked for in startPreview().
+struct PreviewConfig: Equatable {
+  var fps: Double = 5
+  var maxSide: CGFloat = 480
+  var jpegQuality: CGFloat = 0.5
+  var includeBase64 = false
+}
+
+/// Turns the camera stream into a few small JPEG frames per second for JavaScript.
+///
+/// The SDK calls `offer` on its own thread for every frame (up to 30 fps). Frames are dropped,
+/// not queued: one is encoded at a time and only when `1 / fps` has passed, so a slow bridge
+/// never builds up a backlog. Each frame is a file (`meta-glasses-preview-<seq>.jpg`, the last 30
+/// are kept: an image view may still be loading one) and, when asked, base64.
+final class FrameSampler: @unchecked Sendable {
+  private let lock = NSLock()
+  private var config: PreviewConfig?
+  private var lastAt: CFAbsoluteTime = 0
+  private var busy = false
+  private var seq = 0
+  private let queue = DispatchQueue(label: "dev.franciscodlx.meta-glasses.preview", qos: .userInitiated)
+  private let emit: ([String: Any]) -> Void
+  private let dir = FileManager.default.temporaryDirectory
+
+  init(emit: @escaping ([String: Any]) -> Void) {
+    self.emit = emit
+  }
+
+  var active: Bool {
+    lock.lock(); defer { lock.unlock() }
+    return config != nil
+  }
+
+  func set(_ next: PreviewConfig?) {
+    lock.lock()
+    config = next
+    lastAt = 0
+    lock.unlock()
+  }
+
+  func offer(_ frame: VideoFrame) {
+    lock.lock()
+    let now = CFAbsoluteTimeGetCurrent()
+    guard let config, !busy, now - lastAt >= 1 / max(config.fps, 0.5) else {
+      lock.unlock()
+      return
+    }
+    busy = true
+    lastAt = now
+    seq += 1
+    let n = seq
+    lock.unlock()
+    queue.async { [self] in
+      defer {
+        lock.lock(); busy = false; lock.unlock()
+      }
+      autoreleasepool {
+        guard let image = frame.makeUIImage() else { return }
+        let scaled = Self.downscale(image, maxSide: config.maxSide)
+        guard let jpeg = scaled.jpegData(compressionQuality: config.jpegQuality) else { return }
+        let file = dir.appendingPathComponent("meta-glasses-preview-\(n).jpg")
+        guard (try? jpeg.write(to: file)) != nil else { return }
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent("meta-glasses-preview-\(n - 30).jpg"))
+        guard active else { return }
+        emit([
+          "uri": file.absoluteString,
+          "base64": config.includeBase64 ? jpeg.base64EncodedString() : "",
+          "width": Int(scaled.size.width * scaled.scale),
+          "height": Int(scaled.size.height * scaled.scale),
+          "bytes": jpeg.count,
+          "seq": n,
+          "timestamp": Date().timeIntervalSince1970 * 1000,
+        ])
+      }
+    }
+  }
+
+  static func downscale(_ image: UIImage, maxSide: CGFloat) -> UIImage {
+    let width = image.size.width * image.scale
+    let height = image.size.height * image.scale
+    let longest = max(width, height)
+    guard longest > maxSide else { return image }
+    let ratio = maxSide / longest
+    let target = CGSize(width: (width * ratio).rounded(), height: (height * ratio).rounded())
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    return UIGraphicsImageRenderer(size: target, format: format).image { _ in
+      image.draw(in: CGRect(origin: .zero, size: target))
+    }
+  }
+}
+
 struct CameraConfig: Equatable {
   var quality: String = "medium"
   var frameRate: UInt = 15
@@ -108,7 +200,11 @@ final class GlassesController {
   private var mockGlasses: (any MockGlasses)?
   #endif
 
-  nonisolated init(emit: @escaping ([String: Any]) -> Void) {
+  /// Live preview frames (startPreview); fed by every camera stream this controller opens.
+  nonisolated let frames: FrameSampler
+
+  nonisolated init(emit: @escaping ([String: Any]) -> Void, onFrame: @escaping ([String: Any]) -> Void = { _ in }) {
+    self.frames = FrameSampler(emit: onFrame)
     self.emit = emit
   }
 
@@ -417,6 +513,7 @@ final class GlassesController {
   }
 
   func disconnect() async {
+    stopPreview()
     await stopSession()
     publish()
   }
@@ -472,6 +569,7 @@ final class GlassesController {
           self.publish()
         }
       },
+      stream.videoFramePublisher.listen { [frames] frame in frames.offer(frame) },
       stream.photoDataPublisher.listen { [weak self] photo in
         Task { @MainActor in self?.settlePhoto(.success(photo)) }
       },
@@ -493,7 +591,30 @@ final class GlassesController {
     }
   }
 
+  // MARK: live preview
+
+  /// Opens session and camera if needed and sends `config.fps` JPEG frames per second to
+  /// `onFrame` until stopPreview(), stopCamera() or disconnect(). Survives the camera reopening.
+  func startPreview(_ config: PreviewConfig, timeout: TimeInterval) async throws {
+    frames.set(config)
+    do {
+      if camera == nil || streamState != .streaming {
+        try await startCamera(cameraConfig, timeout: timeout)
+      }
+    } catch {
+      frames.set(nil)
+      throw error
+    }
+    glassesLog.info("preview on: \(config.fps, privacy: .public) fps, \(Int(config.maxSide), privacy: .public) px")
+  }
+
+  func stopPreview() {
+    if frames.active { glassesLog.info("preview off") }
+    frames.set(nil)
+  }
+
   func stopCamera() {
+    stopPreview()
     releaseCamera(reason: GlassesError("CAMERA_FAILED", "Se cerró la cámara."))
     publish()
   }

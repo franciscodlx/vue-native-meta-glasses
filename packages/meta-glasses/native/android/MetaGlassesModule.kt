@@ -67,6 +67,11 @@ class MetaGlassesModule : NativeModule, ActivityHost {
       emit = { status ->
         bridge?.dispatchGlobalEvent("metaGlassesStatus", mapOf("status" to JSONObject(status).toString()))
       },
+      // Frames are encoded off the main thread: hand them to the bridge from the main one.
+      onFrame = { frame ->
+        val json = JSONObject(frame).toString()
+        scope.launch { bridge?.dispatchGlobalEvent("metaGlassesFrame", mapOf("frame" to json)) }
+      },
     ).also { controller = it }
   }
 
@@ -119,6 +124,15 @@ class MetaGlassesModule : NativeModule, ActivityHost {
         val quality = (options.optDouble("jpegQuality", 0.7) * 100).toInt().coerceIn(1, 100)
         controller.capturePhoto(options.optInt("maxSide", 1024), quality, options.optBoolean("includeBase64", false), timeout)
       }
+      "startPreview" -> {
+        val quality = (options.optDouble("jpegQuality", 0.5) * 100).toInt().coerceIn(1, 100)
+        controller.startPreview(
+          PreviewConfig(options.optDouble("fps", 5.0), options.optInt("maxSide", 480), quality, options.optBoolean("includeBase64", false)),
+          timeout,
+        )
+        null
+      }
+      "stopPreview" -> { controller.stopPreview(); null }
       "stopCamera" -> { controller.stopCamera(); null }
       "disconnect" -> { controller.disconnect(); null }
       "getAudioRoute" -> controller.audioRoute()

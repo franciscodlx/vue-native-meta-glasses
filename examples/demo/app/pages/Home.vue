@@ -4,6 +4,7 @@ import { createStyleSheet } from '@thelacanians/vue-native-runtime';
 import {
   MetaGlasses,
   MetaGlassesError,
+  type GlassesFrame,
   type GlassesPhoto,
   type GlassesStatus,
 } from '@franciscodlxdev/vue-native-meta-glasses';
@@ -13,6 +14,10 @@ const error = ref<string | null>(null);
 const busy = ref<string | null>(null);
 const photo = shallowRef<GlassesPhoto | null>(null);
 const log = ref<Array<{ text: string; ok: boolean }>>([]);
+const frame = shallowRef<GlassesFrame | null>(null);
+const previewing = ref(false);
+const liveFps = ref(0);
+let frameTimes: number[] = [];
 
 const enabled = computed(() => !busy.value && MetaGlasses.supported);
 const rows = computed(() => {
@@ -81,8 +86,29 @@ const audio = () =>
       ? `${r.output} (${r.outputName || '—'}) · bluetooth: ${r.bluetooth}`
       : 'no disponible';
   });
-const stopCamera = () => act('Cerrar cámara', () => MetaGlasses.stopCamera());
-const disconnect = () => act('Desconectar', () => MetaGlasses.disconnect());
+const togglePreview = () =>
+  previewing.value
+    ? act('Vista en vivo', async () => {
+        await MetaGlasses.stopPreview();
+        previewing.value = false;
+        return 'detenida';
+      })
+    : act('Vista en vivo', async () => {
+        await MetaGlasses.startPreview({ fps: 8 });
+        previewing.value = true;
+        return '8 fps pedidos';
+      });
+// stopCamera and disconnect end the preview natively too.
+const stopCamera = () =>
+  act('Cerrar cámara', async () => {
+    await MetaGlasses.stopCamera();
+    previewing.value = false;
+  });
+const disconnect = () =>
+  act('Desconectar', async () => {
+    await MetaGlasses.disconnect();
+    previewing.value = false;
+  });
 const unregister = () => act('Quitar autorización', () => MetaGlasses.unregister());
 const toggleMock = () =>
   act('Lentes simulados', () =>
@@ -90,16 +116,27 @@ const toggleMock = () =>
   );
 
 let unsubscribe: (() => void) | null = null;
+let stopFrames: (() => void) | null = null;
 
 onMounted(() => {
   unsubscribe = MetaGlasses.addStatusListener((s) => (status.value = s));
+  // Live preview: every frame replaces the previous one; the measured fps is what really arrives.
+  stopFrames = MetaGlasses.addFrameListener((f) => {
+    const now = Date.now();
+    frameTimes = [...frameTimes, now].filter((t) => now - t < 2000);
+    liveFps.value = frameTimes.length / 2;
+    frame.value = f;
+  });
   MetaGlasses.configure().then(
     (s) => (status.value = s),
     (e: unknown) => (error.value = describe(e))
   );
 });
 
-onUnmounted(() => unsubscribe?.());
+onUnmounted(() => {
+  unsubscribe?.();
+  stopFrames?.();
+});
 
 const buttons = computed(() => [
   { section: '1 · Autorizar' },
@@ -109,6 +146,7 @@ const buttons = computed(() => [
   { label: 'Tomar foto', run: takePhoto, primary: true },
   { label: 'Medir 5 fotos', run: benchmark },
   { label: 'Ruta de audio', run: audio },
+  { label: previewing.value ? 'Detener vista en vivo' : 'Vista en vivo', run: togglePreview, preview: true },
   { section: '3 · Cerrar' },
   { label: 'Cerrar cámara', run: stopCamera },
   { label: 'Desconectar', run: disconnect },
@@ -175,6 +213,10 @@ const styles = createStyleSheet({
         >
           <VText :style="styles.buttonText">{{ item.label }}</VText>
         </VButton>
+        <template v-if="'preview' in item && previewing && frame">
+          <VImage :source="{ uri: frame.uri }" resizeMode="contain" :style="styles.photo" />
+          <VText :style="styles.note">{{ frame.width }}×{{ frame.height }} · {{ liveFps.toFixed(1) }} fps · #{{ frame.seq }}</VText>
+        </template>
       </template>
 
       <template v-if="photo">

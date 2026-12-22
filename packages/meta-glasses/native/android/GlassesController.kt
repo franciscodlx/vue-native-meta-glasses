@@ -80,7 +80,11 @@ class GlassesController(
   private val host: ActivityHost,
   private val mock: MockSupport,
   private val emit: (Map<String, Any>) -> Unit,
+  onFrame: (Map<String, Any>) -> Unit = {},
 ) {
+  /** Live preview frames (startPreview); fed by every camera stream this controller opens. */
+  val frames = FrameSampler(context, onFrame)
+
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private val lock = Mutex()
 
@@ -104,6 +108,7 @@ class GlassesController(
   private var cameraPermission = "unknown"
 
   fun destroy() {
+    frames.set(null)
     releaseCamera()
     session?.stop()
     scope.cancel()
@@ -341,6 +346,7 @@ class GlassesController(
   }
 
   suspend fun disconnect() {
+    stopPreview()
     stopSession()
     publish()
   }
@@ -392,6 +398,8 @@ class GlassesController(
           publish()
         }
       },
+      // Off the main thread: up to 30 decoded frames per second, nearly all dropped.
+      scope.launch(Dispatchers.Default) { stream.videoStream.collect { frames.offer(it) } },
       scope.launch {
         stream.errorStream.collect { error ->
           // STREAM_ERROR is a warning ("the stream can continue regardless"): treating it as fatal
@@ -418,7 +426,32 @@ class GlassesController(
     }
   }
 
+  // region live preview
+
+  /**
+   * Opens session and camera if needed and sends `config.fps` JPEG frames per second to
+   * `onFrame` until stopPreview(), stopCamera() or disconnect(). Survives the camera reopening.
+   */
+  suspend fun startPreview(config: PreviewConfig, timeoutMs: Long) {
+    frames.set(config)
+    try {
+      if (camera == null || streamState != StreamState.STREAMING) startCamera(cameraConfig, timeoutMs)
+    } catch (e: Exception) {
+      frames.set(null)
+      throw e
+    }
+    glassesLog("preview on: ${config.fps} fps, ${config.maxSide} px")
+  }
+
+  fun stopPreview() {
+    if (frames.active) glassesLog("preview off")
+    frames.set(null)
+  }
+
+  // endregion
+
   fun stopCamera() {
+    stopPreview()
     releaseCamera()
     publish()
   }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Sin publicar
+
+- Vista en vivo: `startPreview()` / `stopPreview()` / `addFrameListener()` (evento global `metaGlassesFrame`) mandan JPEG pequeños del stream de la cámara (fps acotados, frames descartados en vez de encolados, base64 opcional). Probada con lentes reales en iPhone y en el emulador de Android.
+
 ## 0.1.0 (sin publicar)
 
 ### Agregado

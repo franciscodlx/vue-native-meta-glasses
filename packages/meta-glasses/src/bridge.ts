@@ -5,6 +5,8 @@ import type { Bridge } from './native';
 export const NATIVE_MODULE = 'MetaGlasses';
 /** Global event the native module fires on every status change (payload `{ status: json }`). */
 export const STATUS_EVENT = 'metaGlassesStatus';
+/** Global event with each live preview frame (payload `{ frame: json }`). */
+export const FRAME_EVENT = 'metaGlassesFrame';
 /**
  * Bridge-level timeout. The API already puts its own deadline on every call (minutes for the
  * ones that wait for the person in Meta AI), so this only has to be longer. Not 0 ("no
@@ -39,6 +41,7 @@ export function toBridgeError(error: unknown): { code: string; message: string }
  */
 export function createBridge(): Bridge {
   let unsubscribe: (() => void) | null = null;
+  let unsubscribeFrames: (() => void) | null = null;
   const invoke = (method: string, args: string) =>
     NativeBridge.invokeNativeModule<string>(
       NATIVE_MODULE,
@@ -69,6 +72,18 @@ export function createBridge(): Bridge {
           STATUS_EVENT,
           (payload) => {
             if (typeof payload?.status === 'string') listener(payload.status);
+          }
+        );
+      }
+    },
+    setFrameListener(listener) {
+      unsubscribeFrames?.();
+      unsubscribeFrames = null;
+      if (listener) {
+        unsubscribeFrames = NativeBridge.onGlobalEvent<{ frame?: string }>(
+          FRAME_EVENT,
+          (payload) => {
+            if (typeof payload?.frame === 'string') listener(payload.frame);
           }
         );
       }

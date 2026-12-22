@@ -92,7 +92,9 @@ Para desarrollar basta el **modo desarrollador**: Meta AI → Ajustes → tus le
 | `requestCameraPermission()` | `true` si la persona concede la cámara en Meta AI. |
 | `capturePhoto(options?)` | JPEG de lo que ve la persona. Abre sesión y cámara si hace falta. |
 | `connect()` / `startCamera(options?)` | Abrir antes de tiempo (la primera foto tarda menos). Opcional. |
-| `stopCamera()` / `disconnect()` | Cerrar la cámara (ahorra batería y calor en los lentes) / la sesión. |
+| `startPreview(opciones)` / `stopPreview()` | Vista en vivo: JPEG pequeños del stream de la cámara (ver abajo). |
+| `addFrameListener(fn)` | Cada frame de la vista en vivo; devuelve la función para desuscribirse. |
+| `stopCamera()` / `disconnect()` | Cerrar la cámara (ahorra batería y calor en los lentes) / la sesión. También detienen la vista en vivo. |
 | `getAudioRoute()` | Por dónde suena y escucha el teléfono. |
 | `enableMock(options?)` / `disableMock()` | Lentes simulados, solo en builds debug. |
 | `supported` | `false` fuera de iOS y Android. |
@@ -117,6 +119,21 @@ Opciones de `capturePhoto` (todas opcionales):
 `GlassesStatus` trae `ready` (registrada + permiso + lentes listos + sin actualizaciones), `registration`, `devices`, `activeDevice`, `session`, `camera`, `cameraPermission`, `updateRequired`, `mock` y `detail`: qué falta, en una frase que la persona puede resolver.
 
 `getAudioRoute()` solo informa: con los lentes conectados verás `BluetoothA2DPOutput` (sonido por las bocinas de los lentes) o `BluetoothHFP` en una llamada o app de voz, cuando también se usa su micrófono.
+
+### Vista en vivo
+
+```ts
+const stop = MetaGlasses.addFrameListener((f) => (frame.value = f));
+await MetaGlasses.startPreview({ fps: 8 });
+// <VImage :source="{ uri: frame.uri }" resizeMode="contain" />
+await MetaGlasses.stopPreview();
+```
+
+Los frames llegan como el evento global `metaGlassesFrame` del puente de Vue Native.
+
+Los frames se descartan, nunca se encolan: si tu app no alcanza a pintarlos, recibes menos, no con retraso. Puedes tomar fotos sin detenerla, y si la cámara se reabre (por ejemplo, tras reconectar) sigue sola. Cada frame trae `uri` (archivo temporal; se conservan los últimos 30), `width`, `height`, `bytes`, `seq` y `timestamp` (y `base64` si lo pediste). Con lentes reales en un iPhone 17 Pro, 8 fps pedidos llegan como 6.5–7 fps de 270×480 y ~15–17 KB. Es una vista previa en JPEG, no video: para grabar o mostrar video a 30 fps hace falta decodificar el stream nativo.
+
+Opciones: `fps` (1–15, por defecto 5), `maxSide` (480), `jpegQuality` (0.5), `includeBase64` (false), y las del stream de `capturePhoto` (`quality`, `frameRate`, `timeout`).
 
 ### Errores
 

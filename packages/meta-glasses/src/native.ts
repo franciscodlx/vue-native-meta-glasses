@@ -31,6 +31,18 @@ export interface NativePhoto {
   timestamp: number;
 }
 
+export interface NativeFrame {
+  /** file:// JPEG in the app's temporary directory (the last 30 are kept). */
+  uri: string;
+  /** Same JPEG as base64, only when requested (empty string otherwise). */
+  base64: string;
+  width: number;
+  height: number;
+  bytes: number;
+  seq: number;
+  timestamp: number;
+}
+
 export interface NativeAudioRoute {
   output: string;
   outputName: string;
@@ -64,12 +76,21 @@ export interface Spec {
     includeBase64: boolean,
     timeoutMs: number
   ): Promise<NativePhoto>;
+  startPreview(
+    fps: number,
+    maxSide: number,
+    jpegQuality: number,
+    includeBase64: boolean,
+    timeoutMs: number
+  ): Promise<void>;
+  stopPreview(): Promise<void>;
   stopCamera(): Promise<void>;
   disconnect(): Promise<void>;
   getAudioRoute(): Promise<NativeAudioRoute>;
   enableMock(imageUri: string): Promise<void>;
   disableMock(): Promise<void>;
   onStatusChange(listener: (status: NativeStatus) => void): { remove(): void };
+  onFrame(listener: (frame: NativeFrame) => void): { remove(): void };
 }
 
 /** `(resultJson, errorCode, errorMessage)`: a result, or a code and a message. */
@@ -86,6 +107,8 @@ export type BridgeCallback = (
 export interface Bridge {
   call(method: string, args: string, callback: BridgeCallback): void;
   setStatusListener(listener: ((statusJson: string) => void) | null): void;
+  /** Live preview frames (JSON), while startPreview runs. */
+  setFrameListener(listener: ((frameJson: string) => void) | null): void;
   handleUrl(url: string): Promise<boolean>;
 }
 
@@ -120,6 +143,17 @@ export function fromBridge(bridge: Bridge): Spec {
     listeners.forEach((listener) => listener(status));
   };
 
+  const frameListeners = new Set<(frame: NativeFrame) => void>();
+  const onFrame = (json: string) => {
+    let frame: NativeFrame;
+    try {
+      frame = JSON.parse(json) as NativeFrame;
+    } catch {
+      return;
+    }
+    frameListeners.forEach((listener) => listener(frame));
+  };
+
   return {
     isSupported: () => true,
     configure: () => invoke('configure'),
@@ -134,11 +168,24 @@ export function fromBridge(bridge: Bridge): Spec {
       invoke('startCamera', { quality, frameRate, timeoutMs }),
     capturePhoto: (maxSide, jpegQuality, includeBase64, timeoutMs) =>
       invoke('capturePhoto', { maxSide, jpegQuality, includeBase64, timeoutMs }),
+    startPreview: (fps, maxSide, jpegQuality, includeBase64, timeoutMs) =>
+      invoke('startPreview', { fps, maxSide, jpegQuality, includeBase64, timeoutMs }),
+    stopPreview: () => invoke('stopPreview'),
     stopCamera: () => invoke('stopCamera'),
     disconnect: () => invoke('disconnect'),
     getAudioRoute: () => invoke('getAudioRoute'),
     enableMock: (imageUri) => invoke('enableMock', { imageUri }),
     disableMock: () => invoke('disableMock'),
+    onFrame(listener) {
+      if (frameListeners.size === 0) bridge.setFrameListener(onFrame);
+      frameListeners.add(listener);
+      return {
+        remove() {
+          frameListeners.delete(listener);
+          if (frameListeners.size === 0) bridge.setFrameListener(null);
+        },
+      };
+    },
     onStatusChange(listener) {
       if (listeners.size === 0) bridge.setStatusListener(onNative);
       listeners.add(listener);

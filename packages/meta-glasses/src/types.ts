@@ -66,6 +66,31 @@ export interface CaptureOptions extends CameraOptions {
   retries?: number;
 }
 
+export interface PreviewOptions extends CameraOptions {
+  /** Frames per second sent to JavaScript, 1–15. Default 5 (the camera itself keeps its frameRate). */
+  fps?: number;
+  /** Longest side of each frame in px. Default 480. */
+  maxSide?: number;
+  /** JPEG quality 0–1. Default 0.5. */
+  jpegQuality?: number;
+  /** Also send each frame as base64 (for a vision model). Default false. */
+  includeBase64?: boolean;
+}
+
+/** One frame of the live preview: a small JPEG of what the person sees. */
+export interface GlassesFrame {
+  /** file:// JPEG in the app's temporary directory; only the last few frames are kept. */
+  uri: string;
+  /** Only when `includeBase64` was requested. */
+  base64?: string;
+  width: number;
+  height: number;
+  bytes: number;
+  /** Increases with every frame sent (frames are dropped, never queued). */
+  seq: number;
+  timestamp: number;
+}
+
 export interface AudioRoute {
   output: string;
   outputName: string;

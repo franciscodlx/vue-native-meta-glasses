@@ -2,6 +2,7 @@ import { NativeBridge } from '@thelacanians/vue-native-runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BRIDGE_TIMEOUT_MS,
+  FRAME_EVENT,
   NATIVE_MODULE,
   STATUS_EVENT,
   createBridge,
@@ -69,6 +70,34 @@ describe('createBridge', () => {
     await expect(createBridge().handleUrl('x://y')).resolves.toBe(false);
     invoke.mockResolvedValue('true');
     await expect(createBridge().handleUrl('x://y')).resolves.toBe(true);
+  });
+});
+
+describe('live preview over the bridge', () => {
+  it('starts with JSON options and delivers frame events', async () => {
+    invoke.mockResolvedValue('null');
+    let handler: ((payload: unknown) => void) | undefined;
+    const off = vi.fn();
+    onGlobalEvent.mockImplementation((_name, h) => {
+      handler = h;
+      return off;
+    });
+    const spec = fromBridge(createBridge());
+    await spec.startPreview(8, 480, 0.5, false, 1000);
+    expect(invoke).toHaveBeenCalledWith(
+      NATIVE_MODULE,
+      'call',
+      ['startPreview', JSON.stringify({ fps: 8, maxSide: 480, jpegQuality: 0.5, includeBase64: false, timeoutMs: 1000 })],
+      BRIDGE_TIMEOUT_MS
+    );
+    const seen: number[] = [];
+    const sub = spec.onFrame((f) => seen.push(f.seq));
+    expect(onGlobalEvent).toHaveBeenCalledWith(FRAME_EVENT, expect.any(Function));
+    handler?.({ frame: JSON.stringify({ uri: 'file:///f.jpg', base64: '', width: 1, height: 1, bytes: 1, seq: 3, timestamp: 1 }) });
+    handler?.({});
+    expect(seen).toEqual([3]);
+    sub.remove();
+    expect(off).toHaveBeenCalled();
   });
 });
 

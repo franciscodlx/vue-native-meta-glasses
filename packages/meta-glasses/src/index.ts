@@ -20,6 +20,6 @@ export {
   type MetaGlasses as MetaGlassesApi,
 } from './glasses';
 export { fromBridge, type Bridge } from './native';
-export { NATIVE_MODULE, STATUS_EVENT } from './bridge';
+export { FRAME_EVENT, NATIVE_MODULE, STATUS_EVENT } from './bridge';
 export { MetaGlassesError, type MetaGlassesErrorCode } from './errors';
 export type * from './types';
