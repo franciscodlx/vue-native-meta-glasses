@@ -4,12 +4,12 @@
 
 ### Agregado
 
-- `@franciscodlxdev/vue-native-meta-glasses`: la misma API que el resto de la familia sobre el Meta Wearables Device Access Toolkit (iOS 1.1.0, Android 1.1.1).
-- Módulo nativo en `native/MetaGlasses.vue`, armado con el controlador Swift y Kotlin de las otras libs.
-- `npx vue-native-meta-glasses setup`: agrega el módulo y el SDK de Meta a la app y al framework de Vue Native que se copia en ella.
-- App de ejemplo "Glasses VN" y CI.
+- `@franciscodlxdev/vue-native-meta-glasses`: la misma API que el resto de la familia (rn-meta-glasses, flutter_meta_glasses, capacitor-meta-glasses, nativescript-meta-glasses y nativephp-meta-glasses) sobre el Meta Wearables Device Access Toolkit (iOS 1.1.0 fijo, Android 1.1.1).
+- Módulo nativo en `native/MetaGlasses.vue`, armado con el mismo controlador Swift y Kotlin de las otras libs. El estado llega como evento global; en iOS la vuelta de Meta AI la recibe el módulo directo, desde el `SceneDelegate`.
+- `npx vue-native-meta-glasses setup`: copia el módulo y agrega el SDK de Meta a VueNativeCore y a la app (Info.plist, entitlements, SceneDelegate, manifest, Gradle). Idempotente, con pruebas.
+- Documentación: README, guía con lentes reales, demo GIF e imagen social.
 
 ### Probado
 
-- iPhone 17 Pro con Ray-Ban Meta reales (build Release): registro, permiso, foto, 5 fotos (334 ms en promedio, p95 501 ms), ruta de audio, cerrar, desconectar, quitar y volver a autorizar.
-- Android: compila en debug y release. Falta correrlo.
+- iPhone 17 Pro con Ray-Ban Meta reales (build release): registro, permiso, foto, 5 fotos (334 ms en promedio, p95 501 ms), ruta de audio, cerrar, desconectar, quitar y volver a autorizar.
+- Emulador de Android 16 con lentes simulados: foto, 5 fotos, cerrar y reabrir, desconectar y reconectar, `NOT_REGISTERED` sin lentes.

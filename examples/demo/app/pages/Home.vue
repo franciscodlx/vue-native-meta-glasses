@@ -121,21 +121,22 @@ const buttons = computed(() => [
 ]);
 
 const styles = createStyleSheet({
-  page: { padding: 16, paddingBottom: 48 },
+  // Android (vue-native 0.23.3) sizes the page to its widest child otherwise.
+  page: { width: '100%', padding: 16, paddingBottom: 48 },
   title: { fontSize: 20, fontWeight: 'bold', marginBottom: 12, color: '#1f2328' },
-  card: { backgroundColor: '#f6f8fa', borderRadius: 10, padding: 12, marginBottom: 8 },
+  card: { alignSelf: 'stretch', backgroundColor: '#f6f8fa', borderRadius: 10, padding: 12, marginBottom: 8 },
   badge: { color: '#ffffff', fontWeight: 'bold', fontSize: 13, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6, alignSelf: 'flex-start', marginBottom: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 },
-  key: { fontSize: 14, color: '#57606a' },
+  row: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 },
+  key: { fontSize: 14, color: '#57606a', marginRight: 12 },
   value: { fontSize: 14, fontWeight: 'bold', color: '#1f2328' },
   note: { fontSize: 13, color: '#57606a', marginTop: 6 },
   busy: { fontSize: 14, color: '#0969da', marginVertical: 6 },
   section: { fontSize: 16, fontWeight: 'bold', marginTop: 16, marginBottom: 4, color: '#1f2328' },
-  button: { borderRadius: 8, marginVertical: 4, paddingVertical: 12, alignItems: 'center', backgroundColor: '#24292f' },
+  button: { alignSelf: 'stretch', borderRadius: 8, marginVertical: 4, paddingVertical: 12, alignItems: 'center', backgroundColor: '#24292f' },
   primary: { backgroundColor: '#0969da' },
   disabled: { opacity: 0.5 },
   buttonText: { color: '#ffffff', fontSize: 15 },
-  photo: { width: '100%', height: 260, marginTop: 16, backgroundColor: '#000000' },
+  photo: { alignSelf: 'stretch', height: 260, marginTop: 16, backgroundColor: '#000000' },
   bad: { color: '#b00020', fontWeight: 'bold', marginBottom: 8 },
   mono: { fontFamily: 'monospace', fontSize: 12, color: '#1f2328', marginBottom: 2 },
   monoBad: { fontFamily: 'monospace', fontSize: 12, color: '#b00020', marginBottom: 2 },

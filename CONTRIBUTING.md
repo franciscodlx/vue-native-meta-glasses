@@ -19,6 +19,12 @@ Vue Native compila los bloques `<native>` de los `.vue` de la app **dentro de Vu
 - iOS: DAT **fijo en 1.1.0** (`exact:`): con 1.2.0 los lentes rechazan todas las sesiones pidiendo actualizar la app de los lentes.
 - Android: DAT 1.1.1 trae `androidx.activity` 1.10, donde `onNewIntent` recibe un `Intent` no nulo; `setup` ajusta esa firma en `VueNativeActivity.kt`. También sube Kotlin a 2.2.20, apaga el lint de release (el de AGP 8.x truena con Kotlin 2.2) y agrega `-dontwarn` para MockDeviceKit, que solo va en debug.
 
+## Correr la demo con lentes simulados
+
+- **iOS** (simulador): `pnpm --filter ./examples/demo ios`.
+- **Android** (emulador): vue-native 0.23.3 tapa la pantalla con un contenedor que se come toques y scroll. Para probar a mano, cambia a `false` el `isClickable = true` del `modalContainer` en `examples/demo/native/android/VueNativeCore/src/main/kotlin/com/vuenative/core/Bridge/NativeBridge.kt` (lo mismo en vue-native-social-login). Como `native/` no se versiona, el cambio se queda en tu máquina y `setup:native` lo deshace. Con `pnpm exec vue-native dev --platform android` y `adb reverse tcp:8174 tcp:8174` desaparece el aviso "Disconnected".
+- En Android, el ancho de la página sigue al hijo más ancho si no se fija: por eso la demo usa `width: '100%'` en la página y `alignSelf: 'stretch'` en tarjetas y botones.
+
 ## Probar con lentes reales (iPhone)
 
 Los lentes mandan el video por **su propia red Wi-Fi**: el teléfono deja de ver la Mac. Prueba con un build **Release** (el JavaScript va dentro y no depende del servidor de desarrollo):
