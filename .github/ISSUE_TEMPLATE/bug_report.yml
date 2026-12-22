@@ -1,0 +1,71 @@
+name: Reportar un error
+description: Algo no funciona como dice la documentación.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por reportarlo. **No pegues el `MetaAppID` ni el `ClientToken`** de tu app: si hace falta un log, reemplázalos por `***`.
+        Si es una vulnerabilidad, no abras un issue: sigue [SECURITY.md](../blob/main/SECURITY.md).
+  - type: input
+    id: package-version
+    attributes:
+      label: Versión de vue-native-meta-glasses
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Plataforma
+      multiple: true
+      options:
+        - iOS (dispositivo)
+        - iOS (simulador, lentes simulados)
+        - Android (dispositivo)
+        - Android (emulador, lentes simulados)
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Versiones
+      description: Vue Native, sistema, firmware de los lentes y versión de Meta AI.
+      placeholder: "Vue Native 0.23.3, iOS 27.2 / Android 16, firmware V130, Meta AI V292"
+    validations:
+      required: true
+  - type: dropdown
+    id: glasses
+    attributes:
+      label: Lentes
+      options:
+        - Ray-Ban Meta
+        - Oakley Meta
+        - Meta Ray-Ban Display
+        - Simulados (MockDeviceKit)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducirlo
+      description: Idealmente con la app demo, primero con lentes simulados para descartar el hardware.
+      placeholder: |
+        1. Conectar con Meta AI
+        2. Tomar foto
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Qué pasó
+      description: Incluye el código de error (`NOT_REGISTERED`, `NO_DEVICE`, `CAPTURE_FAILED`, `TIMEOUT`…), el mensaje y el `detail` de `getStatus()`.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Xcode o Logcat (filtra por `glasses` o `MetaGlasses`), sin credenciales.
+      render: shell

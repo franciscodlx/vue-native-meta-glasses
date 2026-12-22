@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Reportar una vulnerabilidad
+    url: https://github.com/franciscodlx/vue-native-meta-glasses/security/advisories/new
+    about: En privado, no en un issue público. Ver SECURITY.md.
+  - name: Otras plataformas de la familia
+    url: https://github.com/franciscodlx?tab=repositories&q=meta-glasses
+    about: React Native, Flutter, Capacitor/Ionic, NativeScript, NativePHP y Vue Native.

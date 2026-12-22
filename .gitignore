@@ -1,0 +1,18 @@
+.DS_Store
+.vscode/
+.idea/
+
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Built by packages/meta-glasses/scripts/build-native.mjs (shipped in the npm package)
+packages/meta-glasses/native/MetaGlasses.vue

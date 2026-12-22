@@ -1,0 +1,33 @@
+name: Proponer una mejora
+description: Una capacidad de los lentes que falta, una opción o un cambio en la API.
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Tipo
+      options:
+        - Capacidad nueva del SDK de Meta (video, audio, display, entradas, movimiento…)
+        - Opción en una función existente
+        - Cambio en la API
+        - Documentación
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qué problema resuelve
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta
+      description: Cómo te gustaría usarlo. Un fragmento de código ayuda mucho.
+      render: ts
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribuir
+      options:
+        - label: Me gustaría enviar el PR.
