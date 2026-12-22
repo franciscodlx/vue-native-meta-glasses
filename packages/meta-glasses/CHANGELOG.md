@@ -1,10 +1,6 @@
 # Changelog
 
-## Sin publicar
-
-- Vista en vivo: `startPreview()` / `stopPreview()` / `addFrameListener()` (evento global `metaGlassesFrame`) mandan JPEG pequeños del stream de la cámara (fps acotados, frames descartados en vez de encolados, base64 opcional). Probada con lentes reales en iPhone y en el emulador de Android.
-
-## 0.1.0 (sin publicar)
+## 0.1.0 - 2026-12-21
 
 ### Agregado
 
@@ -12,6 +8,7 @@
 - Módulo nativo en `native/MetaGlasses.vue`, armado con el mismo controlador Swift y Kotlin de las otras libs. El estado llega como evento global; en iOS la vuelta de Meta AI la recibe el módulo directo, desde el `SceneDelegate`.
 - `npx vue-native-meta-glasses setup`: copia el módulo y agrega el SDK de Meta a VueNativeCore y a la app (Info.plist, entitlements, SceneDelegate, manifest, Gradle). Idempotente, con pruebas.
 - Documentación: README, guía con lentes reales, demo GIF e imagen social.
+- Vista en vivo: `startPreview()` / `stopPreview()` / `addFrameListener()` (evento global `metaGlassesFrame`) mandan JPEG pequeños del stream de la cámara (fps acotados, frames descartados en vez de encolados, base64 opcional). Probada con lentes reales en iPhone y en el emulador de Android.
 
 ### Probado
 

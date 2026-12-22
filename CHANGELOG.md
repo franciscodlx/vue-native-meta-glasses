@@ -1,12 +1,6 @@
 # Changelog
 
-## Sin publicar
-
-### Agregado
-
-- Vista en vivo: JPEG pequeños del stream de la cámara de los lentes (iOS y Android), probada con lentes reales en iPhone.
-
-## 0.1.0 (sin publicar)
+## 0.1.0 - 2026-12-21
 
 ### Agregado
 
@@ -14,6 +8,7 @@
 - Módulo nativo en `native/MetaGlasses.vue`, armado con el mismo controlador Swift y Kotlin de las otras libs. El estado llega como evento global; en iOS la vuelta de Meta AI la recibe el módulo directo, desde el `SceneDelegate`.
 - `npx vue-native-meta-glasses setup`: copia el módulo y agrega el SDK de Meta a VueNativeCore y a la app (Info.plist, entitlements, SceneDelegate, manifest, Gradle). Idempotente, con pruebas.
 - Documentación: README, guía con lentes reales, demo GIF e imagen social.
+- Vista en vivo: JPEG pequeños del stream de la cámara de los lentes (iOS y Android), probada con lentes reales en iPhone.
 
 ### Probado
 
